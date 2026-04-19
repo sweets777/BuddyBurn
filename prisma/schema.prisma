@@ -1,0 +1,175 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id             BigInt          @id @default(autoincrement()) @db.UnsignedBigInt
+  email          String          @unique @db.VarChar(255)
+  passwordHash   String          @map("password_hash") @db.VarChar(255)
+  createdAt      DateTime        @default(now()) @map("created_at") @db.Timestamp(0)
+  profile        Profile?
+  weightLogs     WeightLog[]
+  goals          Goal[]
+  dailyLogs      DailyLog[]
+  userPet        UserPet?
+  petDailyStates PetDailyState[]
+
+  @@map("users")
+}
+
+model Profile {
+  userId              BigInt        @id @map("user_id") @db.UnsignedBigInt
+  heightCm            Decimal       @map("height_cm") @db.Decimal(5, 2)
+  currentWeightKg     Decimal       @map("current_weight_kg") @db.Decimal(5, 2)
+  age                 Int           @db.UnsignedTinyInt
+  sex                 Sex
+  activityLevel       ActivityLevel @map("activity_level")
+  activityFactor      Decimal       @map("activity_factor") @db.Decimal(4, 3)
+  bmr                 Decimal       @db.Decimal(8, 2)
+  tdee                Decimal       @db.Decimal(8, 2)
+  onboardingCompleted Boolean       @default(false) @map("onboarding_completed")
+  updatedAt           DateTime      @updatedAt @map("updated_at") @db.Timestamp(0)
+  user                User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("profiles")
+}
+
+model WeightLog {
+  id        BigInt   @id @default(autoincrement()) @db.UnsignedBigInt
+  userId    BigInt   @map("user_id") @db.UnsignedBigInt
+  logDate   DateTime @map("log_date") @db.Date
+  weightKg  Decimal  @map("weight_kg") @db.Decimal(5, 2)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamp(0)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, logDate], name: "uq_weight_user_date", map: "uq_weight_user_date")
+  @@index([userId, logDate], map: "idx_weight_user_date")
+  @@map("weight_logs")
+}
+
+model Goal {
+  id             BigInt     @id @default(autoincrement()) @db.UnsignedBigInt
+  userId         BigInt     @map("user_id") @db.UnsignedBigInt
+  goalType       GoalType   @map("goal_type")
+  startDate      DateTime   @map("start_date") @db.Date
+  endDate        DateTime   @map("end_date") @db.Date
+  targetDeltaMin Int        @map("target_delta_min")
+  targetDeltaMax Int        @map("target_delta_max")
+  status         GoalStatus @default(active)
+  createdAt      DateTime   @default(now()) @map("created_at") @db.Timestamp(0)
+  user           User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, status], map: "idx_goals_user_status")
+  @@map("goals")
+}
+
+model Pet {
+  id          Int       @id @default(autoincrement()) @db.UnsignedTinyInt
+  species     Species   @unique
+  displayName String    @map("display_name") @db.VarChar(50)
+  imageUrl    String?   @map("image_url") @db.VarChar(500)
+  baseStage   PetStage  @default(standard) @map("base_stage")
+  users       UserPet[]
+
+  @@map("pets")
+}
+
+model UserPet {
+  id          BigInt    @id @default(autoincrement()) @db.UnsignedBigInt
+  userId      BigInt    @unique @map("user_id") @db.UnsignedBigInt
+  petId       Int       @map("pet_id") @db.UnsignedTinyInt
+  adoptedAt   DateTime  @default(now()) @map("adopted_at") @db.Timestamp(0)
+  currentStage PetStage @default(standard) @map("current_stage")
+  healthScore Int       @default(50) @map("health_score") @db.SmallInt
+  moodScore   Int       @default(50) @map("mood_score") @db.SmallInt
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  pet         Pet       @relation(fields: [petId], references: [id])
+
+  @@index([petId], map: "idx_user_pets_pet")
+  @@map("user_pets")
+}
+
+model DailyLog {
+  id              BigInt   @id @default(autoincrement()) @db.UnsignedBigInt
+  userId          BigInt   @map("user_id") @db.UnsignedBigInt
+  logDate         DateTime @map("log_date") @db.Date
+  intakeKcal      Int      @default(0) @map("intake_kcal")
+  exerciseMinutes Int      @default(0) @map("exercise_minutes") @db.UnsignedSmallInt
+  burnedKcal      Int      @default(0) @map("burned_kcal")
+  exerciseTagsJson Json?   @map("exercise_tags_json")
+  note            String?  @db.VarChar(500)
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamp(0)
+  updatedAt       DateTime @updatedAt @map("updated_at") @db.Timestamp(0)
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, logDate], name: "uq_daily_user_date", map: "uq_daily_user_date")
+  @@index([userId, logDate], map: "idx_daily_user_date")
+  @@map("daily_logs")
+}
+
+model PetDailyState {
+  id           BigInt   @id @default(autoincrement()) @db.UnsignedBigInt
+  userId       BigInt   @map("user_id") @db.UnsignedBigInt
+  logDate      DateTime @map("log_date") @db.Date
+  deltaKcal    Int      @map("delta_kcal")
+  trendScore7d Decimal  @map("trend_score_7d") @db.Decimal(8, 2)
+  stage        PetStage
+  mood         Mood     @default(normal)
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamp(0)
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, logDate], name: "uq_pet_state_user_date", map: "uq_pet_state_user_date")
+  @@index([userId, logDate], map: "idx_pet_state_user_date")
+  @@map("pet_daily_states")
+}
+
+enum Sex {
+  male
+  female
+  other
+}
+
+enum ActivityLevel {
+  sedentary
+  light
+  moderate
+  very_active
+}
+
+enum GoalType {
+  lose_fat
+  maintain
+  build_muscle
+}
+
+enum GoalStatus {
+  active
+  paused
+  completed
+  cancelled
+}
+
+enum Species {
+  salamander
+  frog
+  frilled_lizard
+}
+
+enum PetStage {
+  lean
+  standard
+  fit
+  chubby
+}
+
+enum Mood {
+  low
+  normal
+  good
+  great
+}
