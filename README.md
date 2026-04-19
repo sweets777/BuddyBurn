@@ -55,3 +55,4 @@ npm run dev
 
 - Mermaid ER diagram: `docs/database-schema.md`
 - Raw SQL DDL: `sql/schema.sql`
+# BuddyBurn
